@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEON CLASH</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050817;color:#eaf8ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none;padding:16px;display:flex;flex-direction:column;justify-content:space-between}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.brand{text-align:center;position:absolute;left:50%;transform:translateX(-50%);top:14px;font-weight:1000;letter-spacing:4px;color:#70edff;text-shadow:0 0 18px #00cfff;font-size:clamp(18px,4vw,28px)}
+.panel{width:min(36vw,280px);min-width:120px}.name{font-size:12px;font-weight:800;letter-spacing:2px;margin-bottom:6px}.bar{height:13px;background:#202a42;border:1px solid #52627d;border-radius:99px;overflow:hidden}.fill{height:100%;width:100%;transition:width .18s;background:linear-gradient(90deg,#00d9ff,#5effdc);box-shadow:0 0 12px #00cfff}.enemy .fill{background:linear-gradient(90deg,#ff3b85,#ffb24a)}#status{text-align:center;margin-top:12px;font-size:12px;letter-spacing:2px;color:#d2e8ff;text-shadow:0 2px 8px #000}
+.controls{display:flex;justify-content:space-between;align-items:flex-end;pointer-events:auto;padding:0 2px 10px}.move,.actions{display:flex;gap:10px}.btn{border:1px solid #74dcff88;background:linear-gradient(145deg,#122d4fdd,#101329ee);color:#effcff;border-radius:18px;min-width:66px;height:66px;font-size:23px;font-weight:900;box-shadow:0 0 20px #00bfff22;touch-action:none;user-select:none}.btn:active{transform:scale(.95);background:#14517a}.actions .btn{width:78px;height:78px;font-size:12px;letter-spacing:1px}.power{border-color:#ff72cb99;background:linear-gradient(145deg,#54205c,#211431)}#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#030611aa;backdrop-filter:blur(7px);z-index:5}.modal{text-align:center;padding:28px 24px;border:1px solid #4adfff88;border-radius:24px;background:linear-gradient(145deg,#101e38,#090d1d);width:min(88vw,390px);box-shadow:0 0 50px #00bfff22}.modal h1{font-size:34px;letter-spacing:4px;color:#70edff;margin:0 0 8px}.modal p{color:#b9cbe4;line-height:1.5}.start{padding:15px 28px;border:0;border-radius:14px;background:linear-gradient(90deg,#00bde8,#6c75ff);color:white;font-weight:900;letter-spacing:2px;font-size:15px}
+@media(min-width:800px){.controls{max-width:900px;margin:auto;width:100%}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="name">YOU</div><div class="bar"><div id="pfill" class="fill"></div></div></div>
+  <div class="brand">NEON CLASH</div>
+  <div class="panel enemy"><div class="name" style="text-align:right">RIVAL</div><div class="bar"><div id="efill" class="fill"></div></div></div>
+ </div>
+ <div id="status">ROUND 1 · FIGHT!</div>
+ <div class="controls">
+  <div class="move"><button class="btn" id="left">◀</button><button class="btn" id="right">▶</button></div>
+  <div class="actions"><button class="btn" id="punch">PUNCH</button><button class="btn power" id="power">POWER</button></div>
+ </div>
+</div>
+<div id="overlay"><div class="modal"><h1>NEON CLASH</h1><p>Enter the arena. Land your strikes, dodge the rival and win the round.</p><button class="start" id="start">START FIGHT</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x050817);scene.fog=new THREE.Fog(0x050817,12,28);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(0,6.8,12.5);camera.lookAt(0,1,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9acbff,0x17112c,2));
+const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(-4,9,6);key.castShadow=true;scene.add(key);
+const cyan=new THREE.PointLight(0x00cfff,22,13);cyan.position.set(-5,3,1);scene.add(cyan);
+const pink=new THREE.PointLight(0xff287f,22,13);pink.position.set(5,3,-1);scene.add(pink);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(22,16),new THREE.MeshStandardMaterial({color:0x101a35,metalness:.55,roughness:.4}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(20,20,0x126b9b,0x1a3154);grid.position.y=.012;scene.add(grid);
+function ring(r,color){const m=new THREE.Mesh(new THREE.TorusGeometry(r,.035,8,100),new THREE.MeshBasicMaterial({color}));m.rotation.x=Math.PI/2;m.position.y=.04;scene.add(m)}ring(4.5,0x00cfff);ring(4.65,0x174a83);
+for(let i=0;i<8;i++){let a=i*Math.PI/4;let pillar=new THREE.Mesh(new THREE.BoxGeometry(.22,2.8,.22),new THREE.MeshStandardMaterial({color:i%2?0xff287f:0x00cfff,emissive:i%2?0x6b1238:0x064b6b,emissiveIntensity:1.5}));pillar.position.set(Math.cos(a)*7,1.4,Math.sin(a)*5);scene.add(pillar)}
+function mat(c,metal=.25){return new THREE.MeshStandardMaterial({color:c,metalness:metal,roughness:.35})}
+function fighter(color,accent,x){const g=new THREE.Group();scene.add(g);g.position.set(x,0,0);const main=mat(color,.45),glow=mat(accent,.3),skin=mat(0xd9a889);
+function part(geo,m,pos,parent=g){let o=new THREE.Mesh(geo,m);o.position.set(...pos);o.castShadow=true;parent.add(o);return o}
+part(new THREE.CylinderGeometry(.38,.48,1.05,12),main,[0,1.05,0]);
+part(new THREE.SphereGeometry(.31,16,12),skin,[0,1.82,0]);
+part(new THREE.BoxGeometry(.58,.18,.22),glow,[0,1.9,.03]);
+const arms=[];for(let s of [-1,1]){let arm=part(new THREE.CapsuleGeometry(.14,.55,5,8),main,[s*.48,1.15,.03]);arm.rotation.z=s*.38;let fist=part(new THREE.SphereGeometry(.19,12,10),glow,[s*.56,.77,.13]);arms.push({arm,fist,side:s})}
+for(let s of [-1,1]){let leg=part(new THREE.CapsuleGeometry(.17,.58,5,8),main,[s*.22,.38,0]);}
+const aura=new THREE.Mesh(new THREE.TorusGeometry(.62,.025,6,48),new THREE.MeshBasicMaterial({color:accent}));aura.rotation.x=Math.PI/2;aura.position.y=.06;g.add(aura);
+return {g,arms,home:x,attack:0,hit:0};}
+const player=fighter(0x087fa9,0x58edff,-2.2),enemy=fighter(0x941b52,0xff6aa9,2.2);
+let hp=100,ehp=100,move=0,playing=false,ended=false,lastEnemy=0;
+const $=id=>document.getElementById(id);function bars(){$('pfill').style.width=hp+'%';$('efill').style.width=ehp+'%'}
+function status(t){$('status').textContent=t}
+function begin(){$('overlay').style.display='none';playing=true;ended=false;hp=ehp=100;bars();status('ROUND 1 · FIGHT!');}
+$('start').onclick=begin;
+function attack(kind){if(!playing||ended)return;if(Math.abs(player.g.position.x-enemy.g.position.x)>3.1){status('MOVE CLOSER!');return}let d=kind==='power'?24:13;ehp=Math.max(0,ehp-d);player.attack=.22;enemy.hit=.2;bars();status(kind==='power'?'POWER STRIKE!':'CLEAN HIT!');if(ehp===0)finish(true)}
+function finish(win){ended=true;playing=false;status(win?'ROUND WON!':'ROUND LOST');$('overlay').style.display='flex';$('overlay').querySelector('h1').textContent=win?'VICTORY':'DEFEAT';$('overlay').querySelector('p').textContent=win?'You own the arena. Ready for another round?':'The rival takes this round. Train and try again.';$('start').textContent='REMATCH'}
+$('punch').onclick=()=>attack('punch');$('power').onclick=()=>attack('power');
+function hold(id,v){let b=$(id);const down=e=>{e.preventDefault();move=v},up=e=>{e.preventDefault();if(move===v)move=0};b.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,up))}
+hold('left',-1);hold('right',1);
+let clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04),t=performance.now()/1000;
+if(playing){player.g.position.x=THREE.MathUtils.clamp(player.g.position.x+move*4*dt,-4.8,4.8);let dx=player.g.position.x-enemy.g.position.x;if(Math.abs(dx)>2.25)enemy.g.position.x+=Math.sign(dx)*1.2*dt;enemy.g.position.x=THREE.MathUtils.clamp(enemy.g.position.x,-4.8,4.8);
+if(Math.abs(dx)<2.75&&t-lastEnemy>1.55){lastEnemy=t;hp=Math.max(0,hp-7);player.hit=.18;bars();status('RIVAL STRIKE!');if(hp===0)finish(false)}
+}
+for(let f of [player,enemy]){f.attack=Math.max(0,f.attack-dt);f.hit=Math.max(0,f.hit-dt);f.g.position.y=Math.sin(t*5+(f===player?0:1))*.025;f.g.rotation.z=f.hit>0?.08:0;for(let a of f.arms){let active=f.attack>0&&a.side===1;a.arm.rotation.z=active?-1.0:a.side*.38;a.arm.position.z=active?.55:.03;a.fist.position.z=active?.62:.13}}
+player.g.lookAt(enemy.g.position.x,1,0);enemy.g.lookAt(player.g.position.x,1,0);renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
